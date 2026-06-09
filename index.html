@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가위바위보 게임</title>
+    <!-- Tailwind CSS 연동 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 폰트어썸 연동 (아이콘용) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google 폰트 연동 -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        h1, .game-font {
+            font-family: 'Jua', sans-serif;
+        }
+        
+        /* 기본 손 모양 회전 (오른쪽을 향하도록) */
+        .hand-icon {
+            transform: rotate(90deg);
+            display: inline-block;
+            transition: color 0.3s ease;
+        }
+
+        /* 컴퓨터 손 모양 반전 (왼쪽을 향하도록) */
+        .comp-hand-wrapper {
+            transform: scaleX(-1);
+            display: inline-block;
+        }
+
+        /* 흔들기 애니메이션 */
+        @keyframes shake {
+            0% { transform: translateY(0); }
+            20% { transform: translateY(-30px); }
+            40% { transform: translateY(0); }
+            60% { transform: translateY(30px); }
+            80% { transform: translateY(0); }
+            100% { transform: translateY(0); }
+        }
+
+        .shaking-player {
+            animation: shake 0.5s ease-in-out infinite;
+        }
+        
+        .shaking-comp {
+            animation: shake 0.5s ease-in-out infinite;
+        }
+
+        /* 버튼 호버 효과 */
+        .action-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .action-btn:hover:not(:disabled) {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+        .action-btn:active:not(:disabled) {
+            transform: translateY(2px) scale(0.95);
+        }
+        .action-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(100%);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-900 via-purple-800 to-indigo-900 min-h-screen flex items-center justify-center p-4 text-white">
+
+    <div class="bg-white/10 backdrop-blur-lg border border-white/20 rounded-3xl p-8 w-full max-w-2xl shadow-2xl flex flex-col items-center">
+        
+        <!-- 헤더 및 타이틀 -->
+        <div class="text-center mb-8">
+            <h1 class="text-5xl md:text-6xl text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-yellow-500 drop-shadow-md mb-2">
+                가위 바위 보!
+            </h1>
+            <p class="text-gray-300 text-sm md:text-base">컴퓨터와 승부를 겨뤄보세요</p>
+        </div>
+
+        <!-- 점수판 -->
+        <div class="flex justify-between w-full max-w-md bg-black/30 rounded-2xl p-4 mb-10 shadow-inner">
+            <div class="text-center w-1/3">
+                <p class="text-gray-400 text-sm font-bold tracking-wider mb-1">PLAYER</p>
+                <p id="player-score" class="game-font text-4xl text-blue-400">0</p>
+            </div>
+            <div class="flex items-center justify-center w-1/3">
+                <span class="text-2xl font-bold text-gray-500">:</span>
+            </div>
+            <div class="text-center w-1/3">
+                <p class="text-gray-400 text-sm font-bold tracking-wider mb-1">COMPUTER</p>
+                <p id="comp-score" class="game-font text-4xl text-red-400">0</p>
+            </div>
+        </div>
+
+        <!-- 게임 아레나 -->
+        <div class="flex justify-between items-center w-full max-w-lg mb-10 px-4">
+            <!-- 플레이어 손 -->
+            <div class="flex flex-col items-center w-5/12">
+                <div id="player-hand-wrapper" class="text-7xl md:text-9xl text-blue-300 drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]">
+                    <i id="player-hand" class="fa-solid fa-hand-back-fist hand-icon"></i>
+                </div>
+            </div>
+
+            <!-- VS 마크 -->
+            <div class="text-3xl md:text-5xl font-black italic text-yellow-400 opacity-80 w-2/12 text-center drop-shadow-lg">
+                VS
+            </div>
+
+            <!-- 컴퓨터 손 -->
+            <div class="flex flex-col items-center w-5/12">
+                <div id="comp-hand-wrapper" class="comp-hand-wrapper text-7xl md:text-9xl text-red-300 drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]">
+                    <i id="comp-hand" class="fa-solid fa-hand-back-fist hand-icon"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 결과 메시지 -->
+        <div class="h-16 flex items-center justify-center mb-8">
+            <h2 id="result-message" class="game-font text-3xl md:text-4xl text-white drop-shadow-md transition-all duration-300 transform scale-100">
+                선택하세요!
+            </h2>
+        </div>
+
+        <!-- 컨트롤 버튼 -->
+        <div class="flex gap-4 md:gap-8 justify-center w-full">
+            <button class="action-btn bg-gradient-to-b from-blue-400 to-blue-600 rounded-2xl p-4 w-24 h-24 md:w-32 md:h-32 flex flex-col items-center justify-center gap-2 border-b-4 border-blue-800 focus:outline-none" onclick="playGame('scissors')">
+                <i class="fa-solid fa-hand-scissors text-3xl md:text-4xl"></i>
+                <span class="game-font text-lg md:text-xl">가위</span>
+            </button>
+            <button class="action-btn bg-gradient-to-b from-gray-400 to-gray-600 rounded-2xl p-4 w-24 h-24 md:w-32 md:h-32 flex flex-col items-center justify-center gap-2 border-b-4 border-gray-800 focus:outline-none" onclick="playGame('rock')">
+                <i class="fa-solid fa-hand-back-fist text-3xl md:text-4xl"></i>
+                <span class="game-font text-lg md:text-xl">바위</span>
+            </button>
+            <button class="action-btn bg-gradient-to-b from-green-400 to-green-600 rounded-2xl p-4 w-24 h-24 md:w-32 md:h-32 flex flex-col items-center justify-center gap-2 border-b-4 border-green-800 focus:outline-none" onclick="playGame('paper')">
+                <i class="fa-solid fa-hand text-3xl md:text-4xl"></i>
+                <span class="game-font text-lg md:text-xl">보</span>
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // DOM 요소 캐싱
+        const playerHandEl = document.getElementById('player-hand');
+        const compHandEl = document.getElementById('comp-hand');
+        const playerHandWrapper = document.getElementById('player-hand-wrapper');
+        const compHandWrapper = document.getElementById('comp-hand-wrapper');
+        const playerScoreEl = document.getElementById('player-score');
+        const compScoreEl = document.getElementById('comp-score');
+        const resultMessageEl = document.getElementById('result-message');
+        const buttons = document.querySelectorAll('.action-btn');
+
+        // 게임 상태
+        let playerScore = 0;
+        let compScore = 0;
+        let isPlaying = false;
+
+        // 아이콘 매핑
+        const iconClasses = {
+            'rock': 'fa-hand-back-fist',
+            'paper': 'fa-hand',
+            'scissors': 'fa-hand-scissors'
+        };
+
+        const choices = ['rock', 'paper', 'scissors'];
+
+        // 승패 판정 로직
+        function determineWinner(playerChoice, compChoice) {
+            if (playerChoice === compChoice) {
+                return 'tie';
+            }
+            if (
+                (playerChoice === 'rock' && compChoice === 'scissors') ||
+                (playerChoice === 'paper' && compChoice === 'rock') ||
+                (playerChoice === 'scissors' && compChoice === 'paper')
+            ) {
+                return 'player';
+            }
+            return 'computer';
+        }
+
+        // 게임 메인 함수
+        function playGame(playerChoice) {
+            // 중복 클릭 방지
+            if (isPlaying) return;
+            isPlaying = true;
+
+            // 1. 버튼 비활성화
+            buttons.forEach(btn => btn.disabled = true);
+
+            // 2. 초기화 (바위로 변경 후 흔들기 애니메이션)
+            playerHandEl.className = `fa-solid ${iconClasses['rock']} hand-icon`;
+            compHandEl.className = `fa-solid ${iconClasses['rock']} hand-icon`;
+            
+            resultMessageEl.textContent = '가위... 바위...';
+            resultMessageEl.className = "game-font text-3xl md:text-4xl text-gray-300 drop-shadow-md transition-all duration-300";
+
+            playerHandWrapper.classList.add('shaking-player');
+            compHandWrapper.classList.add('shaking-comp');
+
+            // 3. 애니메이션 종료 후 결과 처리
+            setTimeout(() => {
+                // 애니메이션 제거
+                playerHandWrapper.classList.remove('shaking-player');
+                compHandWrapper.classList.remove('shaking-comp');
+
+                // 컴퓨터의 선택 생성
+                const compChoice = choices[Math.floor(Math.random() * 3)];
+
+                // 손 모양 업데이트
+                playerHandEl.className = `fa-solid ${iconClasses[playerChoice]} hand-icon`;
+                compHandEl.className = `fa-solid ${iconClasses[compChoice]} hand-icon`;
+
+                // 승자 판정
+                const winner = determineWinner(playerChoice, compChoice);
+
+                // 결과 업데이트
+                updateUI(winner);
+
+                // 버튼 활성화
+                setTimeout(() => {
+                    buttons.forEach(btn => btn.disabled = false);
+                    isPlaying = false;
+                }, 500);
+
+            }, 1200); // 흔드는 시간 (1.2초)
+        }
+
+        // UI 갱신 함수 (점수 및 메시지)
+        function updateUI(winner) {
+            // 텍스트 팝 효과를 위해 클래스 초기화
+            resultMessageEl.classList.remove('scale-100', 'scale-110', 'text-yellow-400', 'text-green-400', 'text-red-400');
+            
+            // 리플로우 강제 유발 (애니메이션 재시작을 위함)
+            void resultMessageEl.offsetWidth; 
+
+            resultMessageEl.classList.add('scale-110');
+
+            if (winner === 'player') {
+                playerScore++;
+                playerScoreEl.textContent = playerScore;
+                resultMessageEl.textContent = '승리했습니다! 🎉';
+                resultMessageEl.classList.add('text-green-400');
+            } else if (winner === 'computer') {
+                compScore++;
+                compScoreEl.textContent = compScore;
+                resultMessageEl.textContent = '패배했습니다... 😢';
+                resultMessageEl.classList.add('text-red-400');
+            } else {
+                resultMessageEl.textContent = '무승부입니다! 🤝';
+                resultMessageEl.classList.add('text-yellow-400');
+            }
+
+            // 약간의 딜레이 후 텍스트 스케일 원상태로 복구
+            setTimeout(() => {
+                resultMessageEl.classList.remove('scale-110');
+                resultMessageEl.classList.add('scale-100');
+            }, 300);
+        }
+    </script>
+</body>
+</html>
